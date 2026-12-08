@@ -1,0 +1,53 @@
+# Keeps the BLP Streamlit app from going to sleep.
+# Opens the app in a real (headless) browser every 6 hours and clicks the
+# "Yes, get this app back up!" button if the app has already gone to sleep.
+
+name: Keep Streamlit app awake
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # every 6 hours, at :17 past the hour (UTC)
+  workflow_dispatch:          # lets you run it by hand from the Actions tab
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Visit the app (and wake it if asleep)
+        env:
+          APP_URL: https://blp-field-report.streamlit.app/
+        run: |
+          python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+
+          url = os.environ["APP_URL"]
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page()
+              page.goto(url, wait_until="domcontentloaded", timeout=90_000)
+              page.wait_for_timeout(10_000)
+
+              wake = page.get_by_role("button", name="Yes, get this app back up")
+              if wake.count() > 0:
+                  print("App was asleep. Clicking wake-up button.")
+                  wake.first.click()
+                  page.wait_for_timeout(90_000)  # give it time to boot
+              else:
+                  print("App is awake.")
+
+              # Stay on the page briefly so it registers as a real visit.
+              page.wait_for_timeout(20_000)
+              print("Page title:", page.title())
+              browser.close()
+          PY
