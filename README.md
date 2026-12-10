@@ -1,120 +1,94 @@
-# BLP Field Reporting: web app (Streamlit prototype)
+# BLP Field Report
 
-Web version of the **level 1 (Tactical)** report from the desktop app
-`FieldReport/field_report_app_v3.py`: same questions, same stored values, same database
-layout and upgrade steps, so one `field_reports.db` works in both. Levels 2–4 are not
-asked here yet; level 2–4 rows already in a database are left alone and kept out of the
-tables and charts (as the desktop app does for its Scorecard and Insights).
+**A web app that turns structured after-action reports from the field into analytics and ML forecasts of how military platforms perform, including systems that don't exist yet.**
 
-**Everything here is illustrative.** The platform catalog is not authoritative, and the
-"Load sample reports" button makes synthetic data with a built-in EW pattern. 
+Units file short reports after each task: which platforms they used, the conditions (terrain, weather, electronic warfare), how each platform performed, and what broke. The app stores the reports, makes them explorable for analysts, and trains models that forecast how a new or modified system would perform before anyone builds it.
 
-## Run it on your computer
+> All platform data and sample reports in this repo are synthetic or illustrative. No real operational data is included.
 
-```
-cd "C:\Users\caleb\I4D workspace\FieldReportWeb"
+**Tech stack:** Python · Streamlit · scikit-learn · Plotly · SQLite · three.js
+
+---
+
+## What it does
+
+### 1. Field reporting
+- A 5-step guided form (Unit & task → Conditions → Platforms & ratings → Malfunctions & result → Review), plus a Quick mode with only the required answers.
+- Each platform gets its own rating card: effectiveness plus six traits (maintenance, spare parts, platform survivability, crew survivability, lethality, how hard it is to hit).
+- Questions appear only when they apply. For example, "limiting factor" shows up only if the outcome wasn't a success. Answers are color-coded from worst to best, and missing required fields are flagged with one-click fixes.
+
+### 2. Report database
+- Filterable, color-coded table with a detail panel for each report, CSV export and admin-protected data management.
+- Shares its database layout with a companion desktop app, so both read and write the same file. Older databases are upgraded automatically, and a backup is saved first.
+
+### 3. Analytics
+- **Insights:** an analyst console with tactical tables, officer-level insights, a sector map, a scorecard (adjusted averages, composite score, radar charts, heatmaps), weapon profiles and a 3D model viewer.
+- **Graphs:** interactive Plotly views that rebuild from live data:
+  - networks of platforms used together and platform-to-malfunction links
+  - learning curves showing estimates settling as reports arrive
+  - 3D effectiveness landscapes
+  - Sankey flows from conditions to outcome to limiting factor
+  - animated week-by-week bubble charts
+
+### 4. Lab: forecasting new system designs
+Start from the closest existing system and adjust its capability profile: armor, signature, mobility, guidance link, jamming resistance, reach and crew. Separate random-forest models then forecast six outcomes: effectiveness, platform survival, crew survival, ease of maintenance, how hard the system is to hit, and loss risk. Changes show up as **trade-offs** rather than one score.
+
+Tools on the page:
+- **Trade-off profile and stat-modifier waterfall:** how far the design moved from the original, and why.
+- **Sweet-spot finder:** set mission priorities, then sweep one characteristic or a two-way heatmap to find the best configuration.
+- **Trade space:** compare the design with every reported system under the chosen conditions.
+- **EW stress test and sensitivity analysis.**
+- **Hangar:** save and compare designs within a session.
+
+#### Model trust and validation
+The forecasts are only useful if they can be trusted, so the Lab shows its own reliability:
+- **Holdout error vs. a baseline** for each outcome, with the train/test split done by report (not by row) to avoid leakage. Seed fixed at 42.
+- **Comparison against simpler models:** the random forest vs. a single decision tree and a linear model.
+- **Confidence** taken from the spread of predictions across the forest's trees.
+- **Extrapolation alerts** when a design sits far from any real system in the data.
+- **Planted-pattern check:** the synthetic data generator embeds known effects, and the models are tested on whether they recover them. Examples:
+  - armor helps up to medium, then hurts
+  - jamming resistance reduces the EW penalty
+  - signature drives survival, with diminishing returns
+- Requires at least 60 rated platform cards before forecasting.
+
+---
+
+## Run it locally
+
+```bash
+git clone https://github.com/calebtoddjones-cloud/blp-field-report.git
+cd blp-field-report
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Your browser opens at http://localhost:8501. The database file `field_reports.db` is
-created in this folder the first time you submit or load sample data.
+The app opens at http://localhost:8501. A SQLite database (`field_reports.db`) is created on first use. Click **Load sample reports** to fill it with synthetic data. To point the app at an existing database, set the `BLP_DB` environment variable to its path.
 
-To use the desktop app's database instead (PowerShell):
+### Deploying (Streamlit Community Cloud)
+Deploy from this repo with `app.py` as the main file. Optional secrets:
 
+```toml
+BLP_ADMIN_CODE = "your-passcode"   # protects delete and load-data actions
+BLP_AUTO_SAMPLE = "1"              # refill with 150 synthetic reports when the app starts empty
 ```
-$env:BLP_DB = "C:\Users\caleb\I4D workspace\FieldReport\field_reports.db"
-streamlit run app.py
-```
 
-An older (v2) database is upgraded the same way the desktop v3 app does it, with the same
-one-time backup copy saved next to it first.
+On the free tier the database is not permanent, so export CSVs to keep any submitted reports.
 
-## What's in it
+---
 
-- **New report**: 5 steps (Unit & task → Conditions → Platforms & ratings →
-  Malfunctions & result → Review & submit), or Quick mode with only the required answers.
-  Each platform gets its own card: how it performed, effectiveness (required) and the six
-  traits (maintenance, spare parts, platform survivability, crew survivability, lethality,
-  how hard to hit). Conditions and the adversary section are optional, as in v3; the
-  adversary records nothing unless switched on. The limiting-factor question appears only
-  when the outcome isn't Success, and impact only when a malfunction is picked.
-  Answers are colored red (worst) to green (best); neutral questions are blue and
-  "Unknown" is gray. Missing required answers show in red, with Fix buttons on Review.
-- **Report database**: filters, a color-coded table, and a detail panel with each
-  platform's own ratings; CSV export, sample data, delete.
-- **Insights**: the analyst console from the desktop project's v3 HTML page (`analyst_base.html`,
-  built by `build_analyst.py`), reading this app's live database read-only: Tactical tables,
-  Officer Insights (levels 2-4), Sector map, Scorecard (adjusted averages, composite, radar,
-  heatmap), weapon profiles and the 3D viewer. A "Quick summary" tab keeps the simpler charts.
-- **Graphs**: interactive views that redraw from the reports every time: platform networks
-  (used together / platform to malfunction / category hubs), learning curves (running averages
-  settling as reports arrive), 3D effectiveness landscape and trait space, a flow (Sankey) from
-  conditions to outcome to limiting factor, and animated bubbles week by week. Plotly.
-- **Lab**: design a new system and forecast how it would do. Start from the closest existing
-  system (e.g. HAWK); its estimated capability profile (armor, signature, mobility, guidance / control
-  link, jamming resistance, reach, crew; `profiles.py`, illustrative estimates) sets the design sliders.
-  Also: origin, field-modified, and "behaves partly like another class" (an analyst assumption that blends
-  two classes' forecasts). Separate models forecast effectiveness, platform survival, crew survival, ease of
-  maintenance, how hard it is to hit and loss risk (all from questions the form already asks), so changes
-  show up as trade-offs. Panels: 3D hologram of the base system, status bar, trade-off profile (original → design
-  arrows), stat modifiers (waterfall), sweet spot finder (mission-priority weights; sweep one characteristic or
-  a two-way heatmap, with original, design and best marked), trade space (every reported system under the chosen conditions), nearest real systems with an
-  extrapolation alert, a confidence reading from the forest's tree spread, EW stress test, sensitivity, a session
-  "hangar" of saved designs, and a trust panel (holdout error vs baseline per outcome, the forest compared with a single tree and a
-  straight-line model, split by report,
-  seed 42, plus a planted-pattern check on synthetic data). Needs at least 60 rated platform cards.
+## Project structure
 
-  The report form is unchanged: characteristics are looked up by platform name at analysis time. The web
-  app's sample generator now plants profile-driven effects (link and jamming resistance set the EW penalty;
-  armor and signature drive survival with diminishing returns; armor makes maintenance harder, faster at
-  the heavy end; planted sweet spots: armor helps effectiveness up to light/medium then hurts at heavy, reach
-  peaks at medium), so its sample data no longer matches the desktop app's generator.
-
-## Files
-
-| File | What it does |
+| File | Purpose |
 |---|---|
-| `app.py` | The three pages and the app shell |
-| `data.py` | Catalog, answer options and their colors, database (ported from v3), sample-data generator (v3's, level 1 only) |
-| `graphs.py` | The Graphs page |
-| `lab.py` | The Lab page: design a system and forecast six outcomes (scikit-learn models, three.js hologram) |
-| `profiles.py` | Estimated capability profile for every catalog platform (illustrative, replace with sourced values) |
-| `analyst_base.html` | Analyst console page with the 3D models baked in (rebuild with `python build_analyst.py "..\\FieldReport\\html"`) |
-| `widgets.py` | Color-coded answer buttons, colored dropdowns, badges, page styling |
-| `.streamlit/config.toml` | Dark theme |
-| `requirements.txt` | Python packages (Streamlit 1.67 or newer) |
+| `app.py` | App shell and main pages |
+| `data.py` | Platform catalog, answer options, database layer and migrations, synthetic data generator |
+| `graphs.py` | Interactive graph views (Plotly) |
+| `lab.py` | Design Lab: scikit-learn forecasting models, validation and the three.js hologram |
+| `profiles.py` | Estimated capability profile for each catalog platform (illustrative) |
+| `analyst_base.html` / `build_analyst.py` | Analyst console with embedded 3D models, and its build script |
+| `widgets.py` | Custom UI components: color-coded answer buttons, badges, styling |
+| `.streamlit/config.toml` | Theme |
 
-To change an answer's color or wording, edit its option list in `data.py`, e.g.
+To change a question's options or colors, edit its option list in `data.py`, for example
 `EW_LEVELS = [("None", GREEN), ("Low", LIME), ("Medium", ORANGE), ("High", RED)]`.
-If the team changes a question in the desktop app, change it here too so the two stay
-in step.
-
-## Put it online (free, Streamlit Community Cloud)
-
-1. **GitHub.** Sign in at https://github.com (make an account if needed). Click **+** (top
-   right) > **New repository**, name it e.g. `blp-field-report`, leave everything else as is,
-   click **Create repository**. On the next page click **uploading an existing file**, drag in
-   everything from this folder *including the `.streamlit` folder* (but not
-   `field_reports.db`), and click **Commit changes**.
-2. **Streamlit.** Go to https://share.streamlit.io, sign in with GitHub, click
-   **Create app** > deploy from GitHub. Pick the repository, branch `main`, main file
-   `app.py`. Choose a custom address if you like (e.g. `blp-field-report`).
-3. **Secrets** (same page: **Advanced settings**, or later under the app's **Settings >
-   Secrets**). Paste, with your own passcode:
-   ```
-   BLP_ADMIN_CODE = "pick-a-passcode"
-   BLP_AUTO_SAMPLE = "1"
-   ```
-   The passcode limits deleting and loading data to you (Report database > Manage data).
-   Auto sample refills 150 synthetic reports whenever the app starts empty.
-4. Click **Deploy**. When it's up, click **Share** (top right of the app) to show a big QR
-   code of its address for people to scan.
-
-Caveats of the free hosting: the app sleeps after a period with no visitors (the first
-visit wakes it in under a minute, so open it yourself before class), and the database file is
-not permanent, so reports submitted there can disappear when the app restarts. Export the CSV
-if you want to keep them. Anyone with the link can open the app and submit reports.
-
-To change the app later, upload the changed file to the same GitHub repository; Streamlit
-picks it up within a minute.
