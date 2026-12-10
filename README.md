@@ -8,6 +8,8 @@ Units file short reports after each task: which platforms they used, the conditi
 
 **Tech stack:** Python · Streamlit · scikit-learn · Plotly · SQLite · three.js
 
+![Design Lab: start from a known system and see each outcome's trade-off](docs/screenshots/lab_design.png)
+
 ---
 
 ## What it does
@@ -17,9 +19,13 @@ Units file short reports after each task: which platforms they used, the conditi
 - Each platform gets its own rating card: effectiveness plus six traits (maintenance, spare parts, platform survivability, crew survivability, lethality, how hard it is to hit).
 - Questions appear only when they apply. For example, "limiting factor" shows up only if the outcome wasn't a success. Answers are color-coded from worst to best, and missing required fields are flagged with one-click fixes.
 
+![Guided 5-step report form](docs/screenshots/report_form.png)
+
 ### 2. Report database
 - Filterable, color-coded table with a detail panel for each report, CSV export and admin-protected data management.
 - Shares its database layout with a companion desktop app, so both read and write the same file. Older databases are upgraded automatically, and a backup is saved first.
+
+![Report database with color-coded outcomes](docs/screenshots/report_database.png)
 
 ### 3. Analytics
 - **Insights:** an analyst console with tactical tables, officer-level insights, a sector map, a scorecard (adjusted averages, composite score, radar charts, heatmaps), weapon profiles and a 3D model viewer.
@@ -30,6 +36,8 @@ Units file short reports after each task: which platforms they used, the conditi
   - Sankey flows from conditions to outcome to limiting factor
   - animated week-by-week bubble charts
 
+![Insights: effectiveness by platform category and enemy EW level](docs/screenshots/insights.png)
+
 ### 4. Lab: forecasting new system designs
 Start from the closest existing system and adjust its capability profile: armor, signature, mobility, guidance link, jamming resistance, reach and crew. Separate random-forest models then forecast six outcomes: effectiveness, platform survival, crew survival, ease of maintenance, how hard the system is to hit, and loss risk. Changes show up as **trade-offs** rather than one score.
 
@@ -39,6 +47,8 @@ Tools on the page:
 - **Trade space:** compare the design with every reported system under the chosen conditions.
 - **EW stress test and sensitivity analysis.**
 - **Hangar:** save and compare designs within a session.
+
+![Sweet-spot finder and trade space](docs/screenshots/lab_sweet_spot.png)
 
 #### Model trust and validation
 The forecasts are only useful if they can be trusted, so the Lab shows its own reliability:
@@ -51,6 +61,8 @@ The forecasts are only useful if they can be trusted, so the Lab shows its own r
   - jamming resistance reduces the EW penalty
   - signature drives survival, with diminishing returns
 - Requires at least 60 rated platform cards before forecasting.
+
+![Model trust panel: holdout error vs. baseline, model comparison, planted-pattern checks](docs/screenshots/lab_model_trust.png)
 
 ---
 
