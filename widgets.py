@@ -196,7 +196,7 @@ def page_header(title, subtitle=None):
     add_css(GLOBAL_CSS)
     st.html(
         "<div class='brand'><span class='logo'>BLP</span><span class='name'>FIELD REPORTING</span>"
-        "<span class='class'>CUI // PROTOTYPE · SAMPLE DATA ONLY</span></div>")
+        "<span class='class'>PROTOTYPE · SAMPLE DATA ONLY</span></div>")
     st.title(t(title))
     if subtitle:
         st.caption(t(subtitle))
